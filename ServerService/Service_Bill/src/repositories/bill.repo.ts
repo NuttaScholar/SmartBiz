@@ -156,12 +156,12 @@ export default class BillRepo {
     );
   }
 
-  async cancelOnlineByAdmin(orderID: string) {
+  async cancelOnlineByAdmin(orderID: string, expectedStatus: OrderStatus) {
     return this.OrderModel.findOneAndUpdate(
       {
         orderID,
         source: OrderSource.Online,
-        status: { $in: [OrderStatus.Submitted, OrderStatus.PaymentNotified] },
+        status: expectedStatus,
       },
       { $set: { status: OrderStatus.Cancelled } },
       { new: true, runValidators: true },

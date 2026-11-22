@@ -210,20 +210,23 @@ export default class BillService {
     }
     if ((order.source ?? OrderSource.Direct) === OrderSource.Online) {
       if (
-        order.status !== OrderStatus.Submitted
-        && order.status !== OrderStatus.PaymentNotified
+        order.status === OrderStatus.Completed
+        || order.status === OrderStatus.Cancelled
       ) {
         throw {
           code: errorCode_e.InvalidStateError,
-          message: "Only submitted or payment-notified orders can be cancelled",
+          message: "Completed or cancelled orders cannot be cancelled",
         };
       }
 
       const stockChanges = this.getStockChanges([], order.items);
-      const adjustmentMode = order.stockFulfilled ? "physical" : "reservation";
+      const adjustmentMode = order.stockFulfilled
+        || [OrderStatus.PrepareShipment, OrderStatus.Billing, OrderStatus.WaitingPayment].includes(order.status)
+        ? "physical"
+        : "reservation";
       await this.applyStockChanges(stockChanges, orderID, "Restore stock for admin order cancellation", adjustmentMode);
       try {
-        const cancelledOrder = await this.repo.cancelOnlineByAdmin(orderID);
+        const cancelledOrder = await this.repo.cancelOnlineByAdmin(orderID, order.status);
         if (!cancelledOrder) {
           throw {
             code: errorCode_e.InvalidStateError,

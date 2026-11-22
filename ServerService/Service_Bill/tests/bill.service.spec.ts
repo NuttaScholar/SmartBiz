@@ -351,7 +351,15 @@ describe("BillService", () => {
     );
   });
 
-  [OrderStatus.Submitted, OrderStatus.PaymentNotified].forEach((status) => {
+  [
+    OrderStatus.Submitted,
+    OrderStatus.PaymentNotified,
+    OrderStatus.PaymentConfirmed,
+    OrderStatus.PrepareProduct,
+    OrderStatus.PrepareShipment,
+    OrderStatus.Billing,
+    OrderStatus.WaitingPayment,
+  ].forEach((status) => {
     it(`soft-cancels an online order in status ${status}`, async () => {
       const service = createService();
       const order = {
@@ -373,10 +381,50 @@ describe("BillService", () => {
 
       const result = await service.deleteOrder("SO-001");
 
-      expect(service.repo.cancelOnlineByAdmin).toHaveBeenCalledWith("SO-001");
+      expect(service.repo.cancelOnlineByAdmin).toHaveBeenCalledWith("SO-001", status);
       expect(service.repo.deleteOrder).not.toHaveBeenCalled();
       expect(result).toEqual({ deleted: true });
     });
+  });
+
+  [OrderStatus.Completed, OrderStatus.Cancelled].forEach((status) => {
+    it(`rejects cancellation of an online order in status ${status}`, async () => {
+      const service = createService();
+      service.repo.getOrder.and.resolveTo({
+        orderID: "SO-001",
+        source: OrderSource.Online,
+        status,
+        items: [{ productID: "PROD001", quantity: 1, priceOriginal: 100, priceAfterDiscount: 100 }],
+      });
+
+      await expectAsync(service.deleteOrder("SO-001")).toBeRejected();
+      expect(service.stockPost).not.toHaveBeenCalled();
+      expect(service.repo.cancelOnlineByAdmin).not.toHaveBeenCalled();
+    });
+  });
+
+  it("restores physical stock for an older online order already ready to ship", async () => {
+    const service = createService();
+    service.repo.getOrder.and.resolveTo({
+      orderID: "SO-OLD",
+      source: OrderSource.Online,
+      status: OrderStatus.PrepareShipment,
+      items: [{ productID: "PROD001", quantity: 2, priceOriginal: 100, priceAfterDiscount: 100 }],
+    });
+    service.repo.cancelOnlineByAdmin.and.resolveTo({ orderID: "SO-OLD", status: OrderStatus.Cancelled });
+
+    await service.deleteOrder("SO-OLD");
+
+    expect(service.stockPost).toHaveBeenCalledWith(
+      "http://stock.example:3003/stock/adjust",
+      {
+        reference: "SO-OLD",
+        note: "Restore stock for admin order cancellation",
+        mode: "physical",
+        items: [{ productID: "PROD001", delta: 2 }],
+      },
+      jasmine.any(Object),
+    );
   });
 
   it("searches orders with optional status", async () => {

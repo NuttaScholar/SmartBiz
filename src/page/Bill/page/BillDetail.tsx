@@ -49,11 +49,6 @@ const editableStatuses = new Set<billStatus_e>([
   billStatus_e.PrepareShipment,
 ]);
 
-const cancellableOnlineStatuses = new Set<billStatus_e>([
-  billStatus_e.Submitted,
-  billStatus_e.PaymentNotified,
-]);
-
 const onlineAdvanceStatuses = new Set<billStatus_e>([
   billStatus_e.PaymentNotified,
   billStatus_e.PrepareProduct,
@@ -84,7 +79,8 @@ function canEditOrder(order?: orderInfo_t) {
 function canCancelOnlineOrder(order?: orderInfo_t) {
   return (
     order?.source === orderSource_e.Online &&
-    cancellableOnlineStatuses.has(order.status)
+    order.status !== billStatus_e.Completed &&
+    order.status !== billStatus_e.Cancelled
   );
 }
 
