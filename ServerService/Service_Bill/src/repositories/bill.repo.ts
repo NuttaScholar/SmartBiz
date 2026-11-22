@@ -82,10 +82,10 @@ export default class BillRepo {
     return this.OrderModel.findOneAndDelete({ orderID });
   }
 
-  async updateStatus(orderID: string, status: OrderStatus, expectedStatus?: OrderStatus) {
+  async updateStatus(orderID: string, status: OrderStatus, expectedStatus?: OrderStatus, stockFulfilled?: boolean) {
     return this.OrderModel.findOneAndUpdate(
       { orderID, ...(expectedStatus === undefined ? {} : { status: expectedStatus }) },
-      { status },
+      { $set: { status, ...(stockFulfilled === undefined ? {} : { stockFulfilled }) } },
       { new: true, runValidators: true }
     );
   }
@@ -136,6 +136,7 @@ export default class BillRepo {
         $set: {
           confirmationEvidence: evidence,
           status: OrderStatus.PaymentNotified,
+          stockFulfilled: true,
         },
       },
       { new: true, runValidators: true },
@@ -181,6 +182,7 @@ export default class BillRepo {
       {
         $set: {
           status: OrderStatus.PrepareProduct,
+          stockFulfilled: true,
           paymentConfirmedBy,
           paymentConfirmedAt,
         },

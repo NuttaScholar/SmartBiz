@@ -34,6 +34,7 @@ export interface OrderDocument extends Document {
     items: OrderItem[];
     totalAmount: number;
     preOrder: boolean;
+    stockFulfilled?: boolean;
     confirmationEvidence?: StoredConfirmationEvidence;
     paymentConfirmedAt?: Date;
     paymentConfirmedBy?: string;

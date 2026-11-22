@@ -5,9 +5,7 @@ import { OrderStatus, stockStatus_e } from "../utils/enum";
 
 const pendingStatuses = [
   OrderStatus.Submitted,
-  OrderStatus.PaymentNotified,
   OrderStatus.PaymentConfirmed,
-  OrderStatus.PrepareProduct,
 ];
 
 export async function migrateInventoryDetails(
@@ -18,7 +16,14 @@ export async function migrateInventoryDetails(
   if (products.length === 0) return;
 
   const pendingByProduct = await OrderModel.aggregate<{ _id: string; quantity: number }>([
-    { $match: { status: { $in: pendingStatuses } } },
+    { $match: { $or: [
+      { status: { $in: pendingStatuses } },
+      { status: OrderStatus.PaymentNotified, stockFulfilled: { $ne: true } },
+      { status: OrderStatus.PrepareProduct, $or: [
+        { source: { $ne: "online" } },
+        { stockFulfilled: { $ne: true } },
+      ] },
+    ] } },
     { $unwind: "$items" },
     { $group: { _id: "$items.productID", quantity: { $sum: "$items.quantity" } } },
   ]);

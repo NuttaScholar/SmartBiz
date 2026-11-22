@@ -657,6 +657,136 @@ describe("BillService", () => {
     });
   });
 
+  it("fulfills reserved stock when an online order enters payment notification", async () => {
+    const service = createService();
+    service.repo.getOrder.and.resolveTo({
+      orderID: "SO-001",
+      customerID: "CUST001",
+      source: OrderSource.Online,
+      status: OrderStatus.Submitted,
+      items: [{ productID: "PROD001", quantity: 2, priceOriginal: 100, priceAfterDiscount: 100 }],
+    });
+    const evidence = { fileName: "receipt.png", mimeType: "image/png", objectKey: "receipt", updatedAt: new Date() };
+    service.repo.updateOnlineEvidence.and.resolveTo({ orderID: "SO-001", status: OrderStatus.PaymentNotified, stockFulfilled: true });
+
+    await service.updateOnlineEvidence("CUST001", "SO-001", evidence);
+
+    expect(service.stockPost).toHaveBeenCalledWith(
+      "http://stock.example:3003/stock/adjust",
+      {
+        reference: "SO-001",
+        note: "Fulfill reserved stock for online payment notification",
+        mode: "fulfillment",
+        items: [{ productID: "PROD001", delta: -2 }],
+      },
+      jasmine.any(Object),
+    );
+    expect(service.repo.updateOnlineEvidence).toHaveBeenCalledWith("CUST001", "SO-001", evidence);
+  });
+
+  it("restores stock if payment evidence update loses the status race", async () => {
+    const service = createService();
+    service.repo.getOrder.and.resolveTo({
+      orderID: "SO-001",
+      customerID: "CUST001",
+      source: OrderSource.Online,
+      status: OrderStatus.Submitted,
+      items: [{ productID: "PROD001", quantity: 2, priceOriginal: 100, priceAfterDiscount: 100 }],
+    });
+    const evidence = { fileName: "receipt.png", mimeType: "image/png", objectKey: "receipt", updatedAt: new Date() };
+    service.repo.updateOnlineEvidence.and.resolveTo(null);
+
+    await expectAsync(service.updateOnlineEvidence("CUST001", "SO-001", evidence)).toBeRejected();
+    expect(service.stockPost).toHaveBeenCalledTimes(2);
+    expect(service.stockPost).toHaveBeenCalledWith(
+      "http://stock.example:3003/stock/adjust",
+      {
+        reference: "SO-001",
+        note: "Rollback online payment notification",
+        mode: "fulfillment",
+        items: [{ productID: "PROD001", delta: 2 }],
+      },
+      jasmine.any(Object),
+    );
+  });
+
+  it("does not fulfill stock again when payment evidence is replaced or confirmed", async () => {
+    const service = createService();
+    const evidence = { fileName: "receipt.png", mimeType: "image/png", objectKey: "receipt", updatedAt: new Date() };
+    service.repo.getOrder.and.resolveTo({
+      orderID: "SO-001",
+      customerID: "CUST001",
+      source: OrderSource.Online,
+      status: OrderStatus.PaymentNotified,
+      stockFulfilled: true,
+      confirmationEvidence: evidence,
+      items: [{ productID: "PROD001", quantity: 2, priceOriginal: 100, priceAfterDiscount: 100 }],
+    });
+    service.repo.updateOnlineEvidence.and.resolveTo({ orderID: "SO-001", status: OrderStatus.PaymentNotified, stockFulfilled: true });
+    service.repo.confirmOnlinePayment.and.resolveTo({ orderID: "SO-001", status: OrderStatus.PrepareProduct, stockFulfilled: true });
+
+    await service.updateOnlineEvidence("CUST001", "SO-001", evidence);
+    await service.confirmOnlinePayment("SO-001", "admin");
+
+    expect(service.stockPost).not.toHaveBeenCalled();
+  });
+
+  it("restores physical stock when an admin cancels a notified online order", async () => {
+    const service = createService();
+    service.repo.getOrder.and.resolveTo({
+      orderID: "SO-001",
+      source: OrderSource.Online,
+      status: OrderStatus.PaymentNotified,
+      stockFulfilled: true,
+      items: [{ productID: "PROD001", quantity: 2, priceOriginal: 100, priceAfterDiscount: 100 }],
+    });
+    service.repo.cancelOnlineByAdmin.and.resolveTo({ orderID: "SO-001", status: OrderStatus.Cancelled });
+
+    await service.deleteOrder("SO-001");
+
+    expect(service.stockPost).toHaveBeenCalledWith(
+      "http://stock.example:3003/stock/adjust",
+      {
+        reference: "SO-001",
+        note: "Restore stock for admin order cancellation",
+        mode: "physical",
+        items: [{ productID: "PROD001", delta: 2 }],
+      },
+      jasmine.any(Object),
+    );
+  });
+
+  it("does not fulfill stock twice when a confirmed online order becomes ready to ship", async () => {
+    const service = createService();
+    service.repo.getOrder.and.resolveTo({
+      orderID: "SO-001",
+      source: OrderSource.Online,
+      status: OrderStatus.PrepareProduct,
+      stockFulfilled: true,
+      items: [{ productID: "PROD001", quantity: 2, priceOriginal: 100, priceAfterDiscount: 100 }],
+    });
+
+    await service.moveToNextStep("SO-001");
+
+    expect(service.repo.updateStatus).toHaveBeenCalledWith("SO-001", OrderStatus.PrepareShipment, OrderStatus.PrepareProduct);
+    expect(service.stockPost).not.toHaveBeenCalled();
+  });
+
+  it("fulfills a legacy online packing order when it becomes ready to ship", async () => {
+    const service = createService();
+    service.repo.getOrder.and.resolveTo({
+      orderID: "SO-OLD",
+      source: OrderSource.Online,
+      status: OrderStatus.PrepareProduct,
+      items: [{ productID: "PROD001", quantity: 2, priceOriginal: 100, priceAfterDiscount: 100 }],
+    });
+
+    await service.moveToNextStep("SO-OLD");
+
+    expect(service.repo.updateStatus).toHaveBeenCalledWith("SO-OLD", OrderStatus.PrepareShipment, OrderStatus.PrepareProduct, true);
+    expect(service.stockPost).toHaveBeenCalledTimes(1);
+  });
+
   it("skips Billing after an online order is ready to ship", async () => {
     const service = createService();
     service.createIncomeTransaction = jasmine

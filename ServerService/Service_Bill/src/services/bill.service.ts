@@ -220,7 +220,8 @@ export default class BillService {
       }
 
       const stockChanges = this.getStockChanges([], order.items);
-      await this.applyStockChanges(stockChanges, orderID, "Restore stock for admin order cancellation");
+      const adjustmentMode = order.stockFulfilled ? "physical" : "reservation";
+      await this.applyStockChanges(stockChanges, orderID, "Restore stock for admin order cancellation", adjustmentMode);
       try {
         const cancelledOrder = await this.repo.cancelOnlineByAdmin(orderID);
         if (!cancelledOrder) {
@@ -230,7 +231,7 @@ export default class BillService {
           };
         }
       } catch (error) {
-        await this.rollbackStockChanges(stockChanges, orderID, "Rollback stock after admin order cancellation failed");
+        await this.rollbackStockChanges(stockChanges, orderID, "Rollback stock after admin order cancellation failed", adjustmentMode);
         throw error;
       }
 
@@ -282,7 +283,9 @@ export default class BillService {
     const source = order.source ?? OrderSource.Direct;
     if (source === OrderSource.Online) {
       if (status === OrderStatus.PrepareProduct) {
-        return this.fulfillAndPrepareShipment(order);
+        return order.stockFulfilled
+          ? this.repo.updateStatus(orderID, OrderStatus.PrepareShipment, OrderStatus.PrepareProduct)
+          : this.fulfillAndPrepareShipment(order, true);
       }
       if (status === OrderStatus.PrepareShipment) {
         return this.completeOrderWithIncome(order);
@@ -460,18 +463,48 @@ export default class BillService {
         message: "Valid evidence is required",
       };
     }
-    const updated = await this.repo.updateOnlineEvidence(
-      customerID,
-      orderID,
-      evidence,
-    );
-    if (!updated) {
+    const order = await this.repo.getOrder(orderID);
+    if (
+      !order
+      || order.customerID !== customerID
+      || (order.source ?? OrderSource.Direct) !== OrderSource.Online
+      || ![OrderStatus.Submitted, OrderStatus.PaymentNotified].includes(order.status)
+    ) {
       throw {
         code: errorCode_e.InvalidStateError,
         message: "Evidence can only be updated before payment confirmation",
       };
     }
-    return updated;
+
+    const changes = order.stockFulfilled ? [] : this.getStockChanges(order.items);
+    await this.applyStockChanges(
+      changes,
+      orderID,
+      "Fulfill reserved stock for online payment notification",
+      "fulfillment",
+    );
+    try {
+      const updated = await this.repo.updateOnlineEvidence(
+        customerID,
+        orderID,
+        evidence,
+      );
+      if (!updated) {
+        throw {
+          code: errorCode_e.InvalidStateError,
+          message: "Evidence can only be updated before payment confirmation",
+        };
+      }
+      return updated;
+    } catch (error) {
+      await this.rollbackStockChanges(
+        changes,
+        orderID,
+        "Rollback online payment notification",
+        "fulfillment",
+      );
+      throw error;
+    }
   }
 
   async cancelOnlineOrder(customerID: string, orderID: string) {
@@ -528,18 +561,35 @@ export default class BillService {
       };
     }
 
-    const updated = await this.repo.confirmOnlinePayment(
+    const changes = order.stockFulfilled ? [] : this.getStockChanges(order.items);
+    await this.applyStockChanges(
+      changes,
       orderID,
-      confirmedBy.trim(),
-      new Date(),
+      "Fulfill legacy reserved stock for online payment confirmation",
+      "fulfillment",
     );
-    if (!updated) {
-      throw {
-        code: errorCode_e.InvalidStateError,
-        message: "Payment confirmation has already been processed",
-      };
+    try {
+      const updated = await this.repo.confirmOnlinePayment(
+        orderID,
+        confirmedBy.trim(),
+        new Date(),
+      );
+      if (!updated) {
+        throw {
+          code: errorCode_e.InvalidStateError,
+          message: "Payment confirmation has already been processed",
+        };
+      }
+      return updated;
+    } catch (error) {
+      await this.rollbackStockChanges(
+        changes,
+        orderID,
+        "Rollback online payment confirmation",
+        "fulfillment",
+      );
+      throw error;
     }
-    return updated;
   }
 
   private async completeOrderWithIncome(order: OrderDocument) {
@@ -893,7 +943,7 @@ export default class BillService {
     }, new Map<string, number>());
   }
 
-  private async fulfillAndPrepareShipment(order: OrderDocument) {
+  private async fulfillAndPrepareShipment(order: OrderDocument, markFulfilled = false) {
     const changes = this.getStockChanges(order.items);
     await this.applyStockChanges(
       changes,
@@ -902,11 +952,18 @@ export default class BillService {
       "fulfillment",
     );
     try {
-      const updated = await this.repo.updateStatus(
-        order.orderID,
-        OrderStatus.PrepareShipment,
-        OrderStatus.PrepareProduct,
-      );
+      const updated = markFulfilled
+        ? await this.repo.updateStatus(
+          order.orderID,
+          OrderStatus.PrepareShipment,
+          OrderStatus.PrepareProduct,
+          true,
+        )
+        : await this.repo.updateStatus(
+          order.orderID,
+          OrderStatus.PrepareShipment,
+          OrderStatus.PrepareProduct,
+        );
       if (!updated) {
         throw { code: errorCode_e.InvalidStateError, message: "Order status changed before shipment preparation" };
       }
