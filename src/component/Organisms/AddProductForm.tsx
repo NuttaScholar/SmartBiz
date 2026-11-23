@@ -29,7 +29,7 @@ interface myProps {
   hideFieldPrice?: boolean;
   hideFieldAmount?: boolean;
   autoComplete?: boolean;
-  onAdd?: (from: FormAddProduce_t) => void;
+  onAdd?: (from: FormAddProduce_t) => boolean | void;
 }
 //*********************************************
 // Component
@@ -57,9 +57,10 @@ const AddProductForm: React.FC<myProps> = (props) => {
       price: form.price !== undefined ? Number(form.price) : undefined,
       amount: form.amount !== undefined ? Number(form.amount) : undefined,
     };
-    props.onAdd?.(formData);
-    setForm(undefined);
-    setClear(clear + 1);
+    if (props.onAdd?.(formData) !== false) {
+      setForm(undefined);
+      setClear((current) => current + 1);
+    }
   };
   const onChangeHandler = (event: React.ChangeEvent<HTMLInputElement>) => {
     setForm({

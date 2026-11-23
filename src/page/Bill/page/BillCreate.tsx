@@ -158,6 +158,7 @@ export default function Page_BillCreate() {
     requestedAmount: number;
     availableAmount: number;
   } | null>(null);
+  const [addFormKey, setAddFormKey] = React.useState(0);
 
   // Local variables **************************
   const selectedCustomerID = state.billForm?.customer?.trim() || "";
@@ -284,12 +285,12 @@ export default function Page_BillCreate() {
 
       if (!selectedProduct) {
         alert("ไม่พบข้อมูลสินค้า");
-        return;
+        return false;
       }
 
       if (!form.amount || form.amount <= 0) {
         alert("กรุณากรอกจำนวนสินค้าให้ถูกต้อง");
-        return;
+        return false;
       }
 
       const availableAmount = getMaxEditableAmount(
@@ -305,7 +306,7 @@ export default function Page_BillCreate() {
         alert(
           `จำนวนสินค้าไม่เพียงพอ\n${selectedProduct.name} สามารถใส่ได้สูงสุด ${availableAmount} ชิ้น`,
         );
-        return;
+        return false;
       }
       if (requestedAmount > availableAmount) {
         setPendingAdd({
@@ -315,10 +316,11 @@ export default function Page_BillCreate() {
           requestedAmount,
           availableAmount,
         });
-        return;
+        return false;
       }
 
       addProduct(selectedProduct, form.amount);
+      return true;
     },
     [
       addProduct,
@@ -637,7 +639,7 @@ export default function Page_BillCreate() {
         }}
       >
         <FormBillHeader />
-        <AddProductForm list={listOption} hideFieldPrice onAdd={onAdd} />
+        <AddProductForm key={addFormKey} list={listOption} hideFieldPrice onAdd={onAdd} />
         <MerchList variant="deleteable" onClick={onEdit} />
         <SummaryBar value={total || 0} />
       </Box>
@@ -659,7 +661,10 @@ export default function Page_BillCreate() {
         onConfirm={() => {
           if (!pendingAdd) return;
           const product = listOption.find((item) => item.id === pendingAdd.productID);
-          if (product) addProduct(product, pendingAdd.amount);
+          if (product) {
+            addProduct(product, pendingAdd.amount);
+            setAddFormKey((current) => current + 1);
+          }
           setPendingAdd(null);
         }}
       />
