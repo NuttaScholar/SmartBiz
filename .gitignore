@@ -33,6 +33,7 @@ lerna-debug.log*
 
 # Local database backups
 /.mongo-backup/
+/Backup/
 
 # Local incident evidence
 /incident-evidence/

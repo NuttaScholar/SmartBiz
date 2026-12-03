@@ -18,7 +18,7 @@ import type { CustomerLinkSummary } from "../../API/StorefrontService/Storefront
 import FieldSearch from "../../component/Molecules/FieldSearch";
 import AppBar_c from "../../component/Organisms/AppBar_c";
 import { useAuth } from "../../hooks/useAuth";
-import { redirectToLogin } from "../../lib/authRedirect";
+import { redirectToLogin, redirectToLoginOnThrownAuthError } from "../../lib/authRedirect";
 import CustomerCard from "./component/CustomerCard";
 import SpeedDialCustomer from "./component/SpeedDialCustomer";
 import { storefrontAdminWithRetry } from "./lib/storefrontAdminWithRetry";
@@ -43,6 +43,7 @@ export default function Page_Customer() {
       })
       .catch((requestError: unknown) => {
         if (!active) return;
+        if (redirectToLoginOnThrownAuthError(navigate, requestError)) return;
         if (
           requestError instanceof StorefrontApiError
           && requestError.status === 401

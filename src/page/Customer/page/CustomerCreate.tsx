@@ -33,7 +33,7 @@ import type { CustomerLink } from "../../../API/StorefrontService/Storefront";
 import HeaderDialog from "../../../component/Molecules/HeaderDialog";
 import FieldContactAccess from "../../../component/Organisms/FieldContactAccess";
 import { useAuth } from "../../../hooks/useAuth";
-import { redirectToLogin } from "../../../lib/authRedirect";
+import { redirectToLogin, redirectToLoginOnThrownAuthError } from "../../../lib/authRedirect";
 import { storefrontAdminWithRetry } from "../lib/storefrontAdminWithRetry";
 
 function getLinkUrl(link: CustomerLink): string {
@@ -62,6 +62,7 @@ export default function Page_CustomerCreate() {
 
   const handleError = React.useCallback(
     (requestError: unknown) => {
+      if (redirectToLoginOnThrownAuthError(navigate, requestError)) return;
       if (
         requestError instanceof StorefrontApiError
         && requestError.status === 401

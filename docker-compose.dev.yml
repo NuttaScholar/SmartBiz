@@ -19,7 +19,7 @@ x-healthcheck: &app-healthcheck
 
 services:
   mongo-keyfile-init:
-    image: alpine:3.20
+    image: alpine:3.24.4
     restart: 'no'
     network_mode: none
     command: [sh, -c, 'if [ ! -s /keyfile/mongo-keyfile ]; then head -c 756 /dev/urandom | base64 > /keyfile/mongo-keyfile; fi; chown 999:999 /keyfile/mongo-keyfile; chmod 400 /keyfile/mongo-keyfile']
@@ -115,7 +115,7 @@ services:
 
   service_account:
     <<: *app-defaults
-    image: nuttascholar/smartbiz_account:2.4
+    image: nuttascholar/smartbiz_account:2.5
     environment:
       SECRET: ${SECRET:?Set SECRET in the env file}
       SERVICE_AUTH_SECRET: ${SERVICE_AUTH_SECRET:?Set SERVICE_AUTH_SECRET in the env file}
@@ -259,7 +259,7 @@ services:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3005/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
   api_gateway:
-    image: nginx:1.27-alpine
+    image: nginx:1.31.10-alpine
     restart: unless-stopped
     networks: [dev]
     ports: ['127.0.0.1:8080:80']

@@ -79,6 +79,7 @@ export default function Page_CustomerDiscount() {
         if (response.success && response.data) {
           setProductOptions(response.data);
         } else {
+          if (redirectToLoginOnAuthError(navigate, response.errCode)) return;
           throw new Error(response.message || "ไม่สามารถโหลดสินค้าได้");
         }
       })
