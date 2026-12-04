@@ -301,7 +301,7 @@ services:
       retries: 3
   service_storage:
     container_name: service_storage
-    image: nuttascholar/smartbiz_storage:1.2
+    image: nuttascholar/smartbiz_storage:1.3
     environment:
       SECRET: ${SECRET:?Set SECRET in deployment env}
       SERVICE_AUTH_SECRET: ${SERVICE_AUTH_SECRET:?Set SERVICE_AUTH_SECRET in deployment env}

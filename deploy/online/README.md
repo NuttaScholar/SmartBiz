@@ -35,7 +35,7 @@
    docker compose --env-file .env.vps up -d --wait --wait-timeout 300
    ```
 
-   Compose ใช้ backend images ทั้งหกตัวในชื่อ `nuttascholar/smartbiz_*` และกำหนด `pull_policy: missing` จึงใช้ image ในเครื่องก่อน และดึง tag ที่ขาดจาก Docker Hub โดยอัตโนมัติ ไม่จำเป็นต้องมี source code ส่วน gateway จะ mount โฟลเดอร์ `dist` ที่แนบมาและไม่ได้ compile frontend ให้ การออก certificate ครั้งแรกต้องใช้ DNS ที่ถูกต้องและ VPS ต้องเข้าถึงได้จากอินเทอร์เน็ต โดย certificate อาจออกสำเร็จหลัง containers เปลี่ยนเป็น healthy แล้ว
+   Compose ใช้ backend images ทั้งหกตัวในชื่อ `nuttascholar/smartbiz_*` และกำหนด `pull_policy: missing` จึงใช้ image ในเครื่องก่อน และดึงจาก Docker Hub เมื่อยังไม่มี ไม่จำเป็นต้องมี source code ส่วน gateway จะ mount โฟลเดอร์ `dist` ที่แนบมาและไม่ได้ compile frontend ให้ การออก certificate ครั้งแรกต้องใช้ DNS ที่ถูกต้องและ VPS ต้องเข้าถึงได้จากอินเทอร์เน็ต โดย certificate อาจออกสำเร็จหลัง containers เปลี่ยนเป็น healthy แล้ว
 
 5. ตรวจสอบโดเมน HTTPS ทั้งสาม รวมถึงขั้นตอนเข้าสู่ระบบ สั่งซื้อ อัปโหลด และดาวน์โหลด หากระบบเริ่มไม่สำเร็จ ให้ตรวจด้วย `docker compose --env-file .env.vps ps -a` และดู logs เส้นทาง `/gateway/health` ตรวจเฉพาะ Nginx ส่วน `/readyz` ของ backend ตรวจสถานะการเชื่อมต่อฐานข้อมูล และ Storage ตรวจการเชื่อมต่อ MinIO การตรวจเหล่านี้ไม่สามารถทดแทน smoke test ของธุรกรรมจริงได้
 
