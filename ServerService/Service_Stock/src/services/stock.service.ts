@@ -79,6 +79,7 @@ export default class StockService {
 
     const newProduct = {
       ...productData,
+      showInStorefront: data.showInStorefront ?? false,
       amount,
       condition,
       status,
@@ -130,6 +131,7 @@ export default class StockService {
     const condition = this.requireInventoryValue(data.condition, "condition");
     const productData = {
       ...requestedProductData,
+      showInStorefront: data.showInStorefront ?? false,
       amount,
       condition,
     };

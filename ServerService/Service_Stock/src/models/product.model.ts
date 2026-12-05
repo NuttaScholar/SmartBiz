@@ -11,7 +11,7 @@ export const ProductSchema = new Schema<ProductDocument>({
   pendingDeliveryAmount: { type: Number, default: 0, min: 0 },
   inventorySchemaVersion: { type: Number, default: 2 },
   description: { type: String },
-  showInStorefront: { type: Boolean, default: true },
+  showInStorefront: { type: Boolean, default: false },
   img: { type: String },
   price: { type: Number },
   condition: { type: Number, default: 0 },

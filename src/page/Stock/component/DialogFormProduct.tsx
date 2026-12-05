@@ -67,7 +67,10 @@ const DialogFormProduct: React.FC = () => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const formJson = Object.fromEntries((formData as any).entries());
-    const data = { ...formJson, showInStorefront } as formProduct_t;
+    const data = {
+      ...formJson,
+      showInStorefront: type === productType_e.material ? false : showInStorefront,
+    } as formProduct_t;
 
     try {
       if (state.productForm) {
@@ -217,17 +220,19 @@ const DialogFormProduct: React.FC = () => {
           defauleValue={state.productForm?.type.toString()}
           onChange={setType}
         />
-        <FieldSelector
-          name="showInStorefront"
-          label="แสดงบน StoreFront"
-          required
-          list={[
-            { label: "แสดง", value: 1 },
-            { label: "ซ่อน", value: 0 },
-          ]}
-          value={showInStorefront ? "1" : "0"}
-          onChange={(value) => setShowInStorefront(value === 1)}
-        />
+        {type !== productType_e.material && (
+          <FieldSelector
+            name="showInStorefront"
+            label="แสดงบน StoreFront"
+            required
+            list={[
+              { label: "แสดง", value: 1 },
+              { label: "ซ่อน", value: 0 },
+            ]}
+            value={showInStorefront ? "1" : "0"}
+            onChange={(value) => setShowInStorefront(value === 1)}
+          />
+        )}
         <FieldText
           name="description"
           label="Description"

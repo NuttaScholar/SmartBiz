@@ -171,7 +171,7 @@ export default class ProductRepo {
         status: "$status",
         price: "$price",
         description: "$description",
-        showInStorefront: { $ifNull: ["$showInStorefront", true] },
+        showInStorefront: { $ifNull: ["$showInStorefront", false] },
         amount: "$amount",
         actualAmount: "$actualAmount",
         pendingDeliveryAmount: "$pendingDeliveryAmount",

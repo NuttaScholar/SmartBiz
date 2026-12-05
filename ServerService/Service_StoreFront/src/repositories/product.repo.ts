@@ -18,7 +18,7 @@ export default class ProductRepo {
         ],
       },
       price: { $gte: 0 },
-      showInStorefront: { $ne: false },
+      showInStorefront: true,
     };
 
     if (query?.trim()) {
@@ -39,7 +39,7 @@ export default class ProductRepo {
         ],
       },
       price: { $gte: 0 },
-      showInStorefront: { $ne: false },
+      showInStorefront: true,
     });
   }
 }
