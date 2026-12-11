@@ -460,7 +460,7 @@ export default function Page_BillCreate() {
         const available = (product.amount || 0) +
           (orderID ? originalOrderAmountMap.get(item.productID) || 0 : 0);
         if (item.quantity <= available) return [];
-        return [`${product.name}: ต้องการ ${item.quantity} ชิ้น, คงเหลือ ${Math.max(0, available)} ชิ้น (PreOrder ${item.quantity - available} ชิ้น)`];
+        return [`${product.name}: ต้องการ ${item.quantity} ชิ้น, จำนวนคงคลัง ${product.actualAmount ?? 0} ชิ้น (PreOrder ${Math.max(0, -(product.amount ?? 0))} ชิ้น)`];
       });
       if (warnings.length) {
         setPendingPreOrder({ customerID, items, totalAmount, warnings });
@@ -650,7 +650,7 @@ export default function Page_BillCreate() {
         content={pendingAdd && (
           <>
             <div>{pendingAdd.productName}: ต้องการ {pendingAdd.requestedAmount} ชิ้น</div>
-            <div>คงเหลือ {Math.max(0, pendingAdd.availableAmount)} ชิ้น</div>
+            <div>จำนวนคงคลัง {listOption.find((product) => product.id === pendingAdd.productID)?.actualAmount ?? 0} ชิ้น (PreOrder {Math.max(0, -(listOption.find((product) => product.id === pendingAdd.productID)?.amount ?? 0))} ชิ้น)</div>
             <div>ยืนยันเพิ่มรายการเป็น PreOrder หรือไม่?</div>
           </>
         )}
@@ -673,7 +673,7 @@ export default function Page_BillCreate() {
         title="สินค้ามีจำนวนไม่เพียงพอ"
         content={
           <>
-            <div>รายการต่อไปนี้จะเป็น PreOrder:</div>
+            <div>รายการต่อไปนี้จะมียอดขาดหลังบันทึกบิล (ข้อมูลสต็อกที่แสดงเป็นยอดก่อนทำรายการ):</div>
             {pendingPreOrder?.warnings.map((warning) => (
               <div key={warning}>{warning}</div>
             ))}
