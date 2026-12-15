@@ -23,6 +23,7 @@ interface myProps {
   questionType?: questionType_t;
   confirmText?: string;
   cancelText?: string;
+  hideCancel?: boolean;
   confirmColor?: "primary" | "error" | "success" | "warning";
   onConfirm?: () => void;
   onCancel?: () => void;
@@ -81,9 +82,11 @@ const DialogQuestion: React.FC<myProps> = (props) => {
         </DialogContent>
       )}
       <DialogActions>
-        <Button variant="outlined" onClick={handleCancel}>
-          {cancelText}
-        </Button>
+        {!props.hideCancel && (
+          <Button variant="outlined" onClick={handleCancel}>
+            {cancelText}
+          </Button>
+        )}
         <Button
           variant="contained"
           color={props.confirmColor || "primary"}

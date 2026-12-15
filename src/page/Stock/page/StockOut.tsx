@@ -12,6 +12,7 @@ import {
 import React from "react";
 import StockList from "../component/StockList";
 import DialogStockEdit from "../component/DialogStockEdit";
+import DialogQuestion from "../../../component/Organisms/DialogQuestion";
 import {
   productInfo_t,
   stockForm_t,
@@ -40,17 +41,18 @@ export default function Page_StockOut() {
     billForm: { date: startOfToday() },
   }));
   const [listOption, setListOption] = React.useState<productInfo_t[]>([]);
+  const [stockWarning, setStockWarning] = React.useState<string | null>(null);
 
   // Local function **************************
   const getStockAmount = (productID: string) => {
-    return listOption.find((item) => item.id === productID)?.amount || 0;
+    return listOption.find((item) => item.id === productID)?.actualAmount ?? 0;
   };
   const validateStockAmount = (product: productInfo_t) => {
     const stockAmount = getStockAmount(product.id);
     const amount = product.amount || 0;
 
     if (amount > stockAmount) {
-      alert(`จำนวนสินค้า ${product.name || product.id} มีในสต็อกเพียง ${stockAmount}`);
+      setStockWarning(`จำนวนสินค้า ${product.name || product.id} มีในสต็อกจริงเพียง ${stockAmount} ชิ้น แต่ต้องการตัด ${amount} ชิ้น`);
       return false;
     }
 
@@ -149,14 +151,13 @@ export default function Page_StockOut() {
       img: product?.img || "",
     };
 
-    if (!validateStockAmount(newList)) {
-      return;
-    }
+    if (!validateStockAmount(newList)) return false;
 
     setState({
       ...state,
       productList: [...(state.productList || []), newList],
     });
+    return true;
   };
   // Effect **********************************
   React.useEffect(() => {
@@ -210,6 +211,15 @@ export default function Page_StockOut() {
         <StockList variant="deleteable" onClick={onEdit} />
       </Box>
       <DialogStockEdit type="out" listOption={listOption} />
+      <DialogQuestion
+        open={stockWarning !== null}
+        title="จำนวนสินค้าไม่เพียงพอ"
+        content={stockWarning}
+        confirmText="ตกลง"
+        hideCancel
+        onConfirm={() => setStockWarning(null)}
+        onClose={() => setStockWarning(null)}
+      />
     </StockContext.Provider>
   );
 }
