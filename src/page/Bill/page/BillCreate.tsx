@@ -460,7 +460,7 @@ export default function Page_BillCreate() {
         const available = (product.amount || 0) +
           (orderID ? originalOrderAmountMap.get(item.productID) || 0 : 0);
         if (item.quantity <= available) return [];
-        return [`${product.name}: ต้องการ ${item.quantity} ชิ้น, จำนวนคงคลัง ${product.actualAmount ?? 0} ชิ้น (PreOrder ${Math.max(0, -(product.amount ?? 0))} ชิ้น)`];
+        return [`${product.name}: ต้องการ ${item.quantity} ชิ้น, จำนวนคงคลัง ${product.actualAmount ?? 0} ชิ้น, รอจัดส่ง ${product.pendingDeliveryAmount ?? 0} ชิ้น (PreOrder ${Math.max(0, -(product.amount ?? 0))} ชิ้น)`];
       });
       if (warnings.length) {
         setPendingPreOrder({ customerID, items, totalAmount, warnings });
@@ -650,7 +650,7 @@ export default function Page_BillCreate() {
         content={pendingAdd && (
           <>
             <div>{pendingAdd.productName}: ต้องการ {pendingAdd.requestedAmount} ชิ้น</div>
-            <div>จำนวนคงคลัง {listOption.find((product) => product.id === pendingAdd.productID)?.actualAmount ?? 0} ชิ้น (PreOrder {Math.max(0, -(listOption.find((product) => product.id === pendingAdd.productID)?.amount ?? 0))} ชิ้น)</div>
+            <div>จำนวนคงคลัง {listOption.find((product) => product.id === pendingAdd.productID)?.actualAmount ?? 0} ชิ้น, รอจัดส่ง {listOption.find((product) => product.id === pendingAdd.productID)?.pendingDeliveryAmount ?? 0} ชิ้น (PreOrder {Math.max(0, -(listOption.find((product) => product.id === pendingAdd.productID)?.amount ?? 0))} ชิ้น)</div>
             <div>ยืนยันเพิ่มรายการเป็น PreOrder หรือไม่?</div>
           </>
         )}
